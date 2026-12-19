@@ -1,0 +1,19 @@
+# Host-side tests (no Wii toolchain needed):  make -f Makefile.host test
+CC ?= gcc
+CFLAGS = -O2 -Wall -Wextra
+ECO = /path/to/en-croissant/src-tauri/data
+test: perft pgn
+	./perft && ./pgntest
+perft: tools/test.c source/engine.c ; $(CC) $(CFLAGS) -o $@ $^
+pgn: pgntest
+pgntest: tools/test2.c source/engine.c source/pgn.c source/openings.c ; $(CC) $(CFLAGS) -o $@ $^
+openings: tools/mkopenings.c source/engine.c
+	$(CC) $(CFLAGS) -o mkopenings $^ && ./mkopenings data/openings.bin $(ECO)/a.tsv $(ECO)/b.tsv $(ECO)/c.tsv $(ECO)/d.tsv $(ECO)/e.tsv
+
+# ---- PC harness for the real Wii front-end (software renderer + scripted input) ----
+HGEN = host/gen
+$(HGEN)/openings_bin.h: data/openings.bin ; python3 host/gen/mkbin.py $< $(HGEN)
+$(HGEN)/sample_bin.h: data/sample.bin ; python3 host/gen/mkbin.py $< $(HGEN)
+ui: wc_host
+wc_host: $(HGEN)/openings_bin.h $(HGEN)/sample_bin.h source/main.c source/gfx.c source/netclient.c source/engine.c source/pgn.c source/openings.c host/gfx_host.c host/shim.c
+	$(CC) -O2 -g -Wall -Wno-unused-function -Ihost/include -I$(HGEN) -Isource -o $@ source/main.c source/gfx.c source/netclient.c source/engine.c source/pgn.c source/openings.c host/gfx_host.c host/shim.c -lm -lpthread
